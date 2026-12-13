@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Генератор String Art</title>
+<!-- ✅ Favicon -->
+<link rel="icon" href="content/ico96.png" type="image/png">
+<style>
+/* === ВСЕ СТИЛИ === */
+* { box-sizing: border-box; }
+html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #fff;
+}
+body {
+    font-family: Ubuntu, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 16px;
+    color: #000;
+}
+
+.generator {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh; /* 🔥 dvh для мобильных */
+    width: 100%;
+    max-width: 800px;
+    margin: 0 auto;
+    position: relative;
+}
+
+.view {
+    flex: 0 0 50dvh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 4px;
+    background: #fafafa;
+    margin-bottom: 4px;
+    position: relative;
+    overflow: hidden;
+}
+.view canvas {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    border-radius: 2px;
+    touch-action: none;
+}
+
+.controls {
+    flex: 1 1 50dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 10px 12px;
+    background: #e9ecef;
+}
+
+.control-block {
+    margin-bottom: 10px;
+    padding: 4px 0;
+    user-select: none;
+}
+.control-block label {
+    display: block;
+    margin-bottom: 4px;
+    font-weight: 500;
+    font-size: 15px;
+}
+.control-block input[type="number"],
+.control-block select {
+    width: 100%;
+    height: 40px;
+    padding: 0 10px;
+    font-size: 16px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    background: #fff;
+}
+.control-block input[type="range"] {
+    width: 100%;
+    margin: 5px 0;
+}
+.range-label {
+    text-align: center;
+    font-size: 14px;
+    color: #555;
+}
+
+input[type="submit"], button.btn {
+    height: 44px;
+    padding: 0 16px;
+    font-size: 16px;
+    font-weight: 600;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    appearance: none;
+    transition: background 0.2s;
+}
+.btn-primary { background: #007bff; color: #fff; }
+.btn-primary:hover { background: #0062cc; }
+.btn-danger { background: #ff3b30; color: #fff; }
+.btn-danger:hover { background: #e52d23; }
+.btn-success { background: #28a745; color: #fff; }
+.btn-success:hover { background: #218838; }
+
+input:disabled, select:disabled, button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.row { display: flex; gap: 8px; }
+.row > * { flex: 1; min-width: 0; }
+
+.brightness-contrast label { font-size: 14px; margin-bottom: 2px; }
+
+.drag-drop {
+    position: absolute;
+    inset: 0;
+    background: rgba(233, 236, 239, 0.9);
+    font-size: 24px;
+    color: #0062cc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 1000;
+    border: 3px dashed #0062cc;
+    border-radius: 8px;
+}
+
+/* Инфо-блок скрыт через CSS на всякий случай */
+#info-box { display: none !important; }
+
+@media (min-width: 768px) {
+    .generator {
+        flex-direction: row;
+        max-width: 1200px;
+    }
+    .controls {
+        flex: 1 1 40%;
+        order: 1;
+        height: 100dvh;
+    }
+    .view {
+        flex: 0 0 60%;
+        order: 2;
+        height: 100dvh;
+        margin-bottom: 0;
+    }
+}
+</style>
+</head>
+<body>
+
+<div class="drag-drop" id="drag-drop-box" style="display: none">
+    <div>Отпустите файл для загрузки</div>
+</div>
+
+<div class="generator" id="generator-box">
+    <div class="view">
+        <canvas id="canvas"></canvas>
+    </div>
+    
+    <div class="controls">
+        <!-- Загрузка -->
+        <div class="row" style="margin-bottom: 12px;">
+            <input type="submit" id="select-btn" class="btn-primary" value="Выбрать фото">
+            <select id="form-type-box" disabled style="display: none;">
+                <option value="circle" selected>Круг</option>
+            </select>
+        </div>
+
+        <div id="controls-box">
+            <!-- Яркость / Контраст -->
+            <div class="control-block brightness-contrast row">
+                <div>
+                    <label><b>Контраст</b></label>
+                    <input type="range" id="contrast-box" value="0" min="-100" max="100" step="5" disabled>
+                    <div class="range-label" id="contrast-value">0</div>
+                </div>
+                <div>
+                    <label><b>Яркость</b></label>
+                    <input type="range" id="brightness-box" value="0" min="-100" max="100" step="5" disabled>
+                    <div class="range-label" id="brightness-value">0</div>
+                </div>
+            </div>
+
+            <!-- Скрытые параметры -->
+            <div style="display:none">
+                <input type="checkbox" id="invert-box" disabled>
+                <select id="nails-mode-box" disabled><option value="border">border</option></select>
+                <input type="number" id="nails-count-box" value="200" disabled>
+                <input type="range" id="lines-weight-box" value="5" min="1" max="50" disabled>
+                <input type="color" id="lines-color-box" value="#000000" disabled>
+                <input type="color" id="background-color-box" value="#ffffff" disabled>
+            </div>
+
+            <!-- Количество линий -->
+            <div class="control-block">
+                <label><b>Количество нитей</b></label>
+                <input type="number" id="lines-count-box" value="3000" min="100" max="10000" disabled>
+            </div>
+
+            <!-- Кнопки запуска -->
+            <div class="row">
+                <input type="submit" id="generate-btn" class="btn-primary" value="Запустить" disabled>
+                <input type="submit" id="reset-btn" class="btn-danger" value="Сбросить" disabled>
+            </div>
+        </div>
+
+        <!-- Инфо-блок (скрыт) -->
+        <div id="info-box"></div>
+
+        <!-- Сохранение и Продолжить -->
+        <div id="save-box" style="display: none; margin-top: 15px; border-top: 1px solid #ccc; padding-top: 10px;">
+            <div class="row">
+                <input type="submit" id="save-btn" class="btn-primary" value="Сохранить TXT">
+                <input type="submit" id="continue-btn" class="btn-success" value="Создать картину" disabled>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * === КОНСТАНТЫ ===
+ */
+const PADDING = 10;
+const NAIL_RADIUS = 2;
+const NAIL_COLOR = '#000';
+const CIRCLE_FORM = 'circle';
+const BORDER_MODE = 'border';
+const SCALES = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 2.0, 2.5, 3.0];
+const TOUCH_DELTA = 10;
+
+/**
+ * === ОСНОВНОЙ КЛАСС ===
+ */
+function StringArtGenerator(canvas) {
+    this.InitCanvas(canvas);
+    this.InitSelectButton();
+    this.InitControls();
+    this.InitSave();
+    this.InitEvents();
+}
+
+// --- Инициализация Canvas ---
+StringArtGenerator.prototype.InitCanvas = function(canvas) {
+    this.canvas = canvas;
+    this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
+    
+    this.width = this.canvas.clientWidth;
+    this.height = this.canvas.clientHeight;
+    this.dpr = window.devicePixelRatio || 1;
+    
+    this.canvas.width = this.width * this.dpr;
+    this.canvas.height = this.height * this.dpr;
+    this.ctx.scale(this.dpr, this.dpr);
+    
+    this.pixelCanvas = document.createElement('canvas');
+    this.pixelCanvas.width = this.width;
+    this.pixelCanvas.height = this.height;
+    this.pixelCtx = this.pixelCanvas.getContext('2d', { willReadFrequently: true });
+    
+    this.x0 = this.width / 2;
+    this.y0 = this.height / 2;
+    this.radius = Math.min(this.width, this.height) / 2 - PADDING;
+};
+
+// --- Кнопка выбора файла ---
+StringArtGenerator.prototype.InitSelectButton = function() {
+    this.fileInput = document.createElement('input');
+    this.fileInput.type = 'file';
+    this.fileInput.accept = 'image/*';
+    this.fileInput.style.display = 'none';
+    document.body.appendChild(this.fileInput);
+    
+    this.fileInput.addEventListener('change', (e) => this.SelectImage(e));
+    this.selectBtn = document.getElementById('select-btn');
+    this.selectBtn.addEventListener('click', () => this.fileInput.click());
+};
+
+// --- Привязка контролов ---
+StringArtGenerator.prototype.InitControls = function() {
+    this.dragDropBox = document.getElementById('drag-drop-box');
+    this.formTypeBox = document.getElementById('form-type-box');
+    this.invertBox = document.getElementById('invert-box');
+    
+    this.contrastBox = document.getElementById('contrast-box');
+    this.contrastValue = document.getElementById('contrast-value');
+    this.brightnessBox = document.getElementById('brightness-box');
+    this.brightnessValue = document.getElementById('brightness-value');
+    
+    this.nailsModeBox = document.getElementById('nails-mode-box');
+    this.nailsCountBox = document.getElementById('nails-count-box');
+    this.linesCountBox = document.getElementById('lines-count-box');
+    this.linesWeightBox = document.getElementById('lines-weight-box');
+    this.linesColorBox = document.getElementById('lines-color-box');
+    this.backgroundColorBox = document.getElementById('background-color-box');
+    
+    this.infoBox = document.getElementById('info-box');
+    this.generateBtn = document.getElementById('generate-btn');
+    this.resetBtn = document.getElementById('reset-btn');
+    
+    this.invertBox.addEventListener('change', () => this.DrawLoadedImage());
+    
+    this.contrastBox.addEventListener('input', () => {
+        this.contrastValue.textContent = this.ToSignString(+this.contrastBox.value);
+        this.DrawLoadedImage();
+    });
+    this.brightnessBox.addEventListener('input', () => {
+        this.brightnessValue.textContent = this.ToSignString(+this.brightnessBox.value);
+        this.DrawLoadedImage();
+    });
+    
+    this.nailsModeBox.addEventListener('change', () => this.InitNails());
+    this.nailsCountBox.addEventListener('change', () => this.InitNails());
+    
+    this.generateBtn.addEventListener('click', () => this.Generate());
+    this.resetBtn.addEventListener('click', () => this.Reset(!this.isLineDrawing));
+    
+    this.controls = [
+        this.selectBtn, this.invertBox, this.contrastBox, this.brightnessBox,
+        this.formTypeBox, this.nailsModeBox, this.nailsCountBox, this.linesCountBox,
+        this.linesWeightBox, this.linesColorBox, this.backgroundColorBox, this.resetBtn
+    ];
+};
+
+// --- Сохранение и Продолжить ---
+StringArtGenerator.prototype.InitSave = function() {
+    this.saveBox = document.getElementById('save-box');
+    this.saveBtn = document.getElementById('save-btn');
+    this.continueBtn = document.getElementById('continue-btn');
+    
+    this.saveBtn.addEventListener('click', () => this.Save());
+    this.continueBtn.addEventListener('click', () => this.Continue());
+};
+
+// --- События мыши/тача/DragDrop ---
+StringArtGenerator.prototype.InitEvents = function() {
+    this.canvas.addEventListener('mousedown', (e) => this.MouseDown(e));
+    this.canvas.addEventListener('mousemove', (e) => this.MouseMove(e));
+    this.canvas.addEventListener('mouseup', (e) => this.MouseUp(e));
+    this.canvas.addEventListener('mouseleave', (e) => this.MouseUp(e));
+    this.canvas.addEventListener('wheel', (e) => this.MouseWheel(e), {passive: false});
+    
+    this.touches = [];
+    this.canvas.addEventListener('touchstart', (e) => this.TouchStart(e), {passive: false});
+    this.canvas.addEventListener('touchmove', (e) => this.TouchMove(e), {passive: false});
+    this.canvas.addEventListener('touchend', (e) => this.TouchEnd(e));
+    
+    const gen = document.getElementById('generator-box');
+    gen.addEventListener('dragover', (e) => { e.preventDefault(); this.dragDropBox.style.display = ''; });
+    gen.addEventListener('dragleave', (e) => { e.preventDefault(); this.dragDropBox.style.display = 'none'; });
+    gen.addEventListener('drop', (e) => this.Drop(e));
+};
+
+/**
+ * === ЛОГИКА ОТРИСОВКИ И ФИЛЬТРОВ ===
+ */
+StringArtGenerator.prototype.ToSignString = function(v) { return v > 0 ? `+${v}` : (v < 0 ? `${v}` : '0'); };
+StringArtGenerator.prototype.LimitPixel = function(v) { return Math.max(0, Math.min(255, Math.round(v))); };
+StringArtGenerator.prototype.GetLightness = function(r, g, b) { return 0.299*r + 0.587*g + 0.114*b; };
+StringArtGenerator.prototype.Clear = function(ctx) { ctx.clearRect(0, 0, this.width, this.height); };
+
+// ✅ ОТРИСОВКА С КРУГЛОЙ МАСКОЙ + GRAYSCALE + ФИЛЬТРЫ
+StringArtGenerator.prototype.DrawLoadedImage = function() {
+    if (!this.image) return;
+    this.Clear(this.ctx);
+    
+    // 1. Сохраняем состояние
+    this.ctx.save();
+    
+    // 2. Круговая маска
+    this.ctx.beginPath();
+    this.ctx.arc(this.x0, this.y0, this.radius, 0, Math.PI * 2);
+    this.ctx.closePath();
+    this.ctx.clip();
+    
+    // 3. Фильтры
+    const b = 100 + (+this.brightnessBox.value || 0);
+    const c = 100 + (+this.contrastBox.value || 0);
+    const inv = this.invertBox && this.invertBox.checked ? 1 : 0;
+    this.ctx.filter = `grayscale(100%) brightness(${b}%) contrast(${c}%) invert(${inv})`;
+    
+    // 4. Рисуем изображение (обрезается кругом)
+    this.ctx.drawImage(
+        this.image, 
+        this.imgX, this.imgY, 
+        this.imgWidth * this.imgScale, 
+        this.imgHeight * this.imgScale
+    );
+    
+    // 5. Восстанавливаем состояние
+    this.ctx.restore();
+    
+    // 6. Рамка круга
+    this.ctx.beginPath();
+    this.ctx.arc(this.x0, this.y0, this.radius, 0, Math.PI * 2);
+    this.ctx.strokeStyle = '#ccc';
+    this.ctx.lineWidth = 2;
+    this.ctx.stroke();
+};
+
+StringArtGenerator.prototype.DrawLine = function(p1, p2, color) {
+    this.ctx.beginPath();
+    this.ctx.moveTo(p1.x, p1.y);
+    this.ctx.lineTo(p2.x, p2.y);
+    this.ctx.strokeStyle = color;
+    this.ctx.lineWidth = 1;
+    this.ctx.stroke();
+};
+
+StringArtGenerator.prototype.DrawNails = function() {
+    this.ctx.fillStyle = NAIL_COLOR;
+    for (let nail of this.nails) {
+        this.ctx.beginPath();
+        this.ctx.arc(nail.x, nail.y, NAIL_RADIUS, 0, Math.PI * 2);
+        this.ctx.fill();
+    }
+};
+
+// ✅ ЧТЕНИЕ ПИКСЕЛЕЙ С МАСКОЙ И ФИЛЬТРАМИ
+StringArtGenerator.prototype.GetPixels = function() {
+    const b = 100 + (+this.brightnessBox.value || 0);
+    const c = 100 + (+this.contrastBox.value || 0);
+    const inv = this.invertBox && this.invertBox.checked ? 1 : 0;
+    
+    this.pixelCtx.clearRect(0, 0, this.width, this.height);
+    this.pixelCtx.filter = `grayscale(100%) brightness(${b}%) contrast(${c}%) invert(${inv})`;
+    this.pixelCtx.drawImage(this.canvas, 0, 0, this.width, this.height);
+    this.pixelCtx.filter = 'none';
+    
+    // Маска: за пределами круга делаем белым (255), чтобы алгоритм игнорировал
+    this.pixelCtx.globalCompositeOperation = 'destination-in';
+    this.pixelCtx.beginPath();
+    this.pixelCtx.arc(this.x0, this.y0, this.radius, 0, Math.PI * 2);
+    this.pixelCtx.fill();
+    this.pixelCtx.globalCompositeOperation = 'source-over';
+    
+    let data = this.pixelCtx.getImageData(0, 0, this.width, this.height).data;
+    let pixels = [];
+    for (let i = 0; i < data.length; i += 4) {
+        if (data[i+3] === 0) {
+            pixels.push(255);
+        } else {
+            pixels.push(this.GetLightness(data[i], data[i+1], data[i+2]));
+        }
+    }
+    return pixels;
+};
+
+/**
+ * === ЗАГРУЗКА И СБРОС ===
+ */
+StringArtGenerator.prototype.SelectImage = function(e) {
+    if (e.target.files.length !== 1) return;
+    let img = new Image();
+    img.onload = () => this.LoadImage(img);
+    img.src = URL.createObjectURL(e.target.files[0]);
+    this.fileInput.value = '';
+};
+
+StringArtGenerator.prototype.LoadImage = function(image) {
+    this.image = image;
+    this.isLineDrawing = false;
+    this.Reset();
+    this.formType = CIRCLE_FORM; 
+    this.InitNails();
+    this.generateBtn.removeAttribute('disabled');
+};
+
+// ✅ ЦЕНТРИРОВАНИЕ ПРИ ЗАГРУЗКЕ
+StringArtGenerator.prototype.ResetImage = function() {
+    this.imgWidth = this.image.width;
+    this.imgHeight = this.image.height;
+    
+    let scaleX = this.width / this.imgWidth;
+    let scaleY = this.height / this.imgHeight;
+    this.imgScale = Math.min(scaleX, scaleY);
+    
+    let drawW = this.imgWidth * this.imgScale;
+    let drawH = this.imgHeight * this.imgScale;
+    
+    // Центрируем
+    this.imgX = (this.width - drawW) / 2;
+    this.imgY = (this.height - drawH) / 2;
+    
+    this.InitBbox();
+};
+
+StringArtGenerator.prototype.Reset = function(needResetImage = true) {
+    this.sequence = [];
+    this.isGenerating = false;
+    this.isLineDrawing = false;
+    if (needResetImage) this.ResetImage();
+    this.saveBox.style.display = 'none';
+    // info-box скрыт через CSS, но очищаем на всякий случай
+    if (this.infoBox) this.infoBox.innerHTML = '';
+    for (let c of this.controls) c.removeAttribute('disabled');
+    this.DrawLoadedImage();
+};
+
+StringArtGenerator.prototype.UpdateForm = function() {
+    this.InitBbox();
+    this.DrawLoadedImage();
+    this.InitNails();
+};
+
+/**
+ * === ГЕНЕРАЦИЯ ===
+ */
+StringArtGenerator.prototype.StartGenerate = function() {
+    this.isGenerating = !this.isGenerating;
+    if (!this.isGenerating) return;
+    
+    this.saveBox.style.display = 'none';
+    if (this.infoBox) this.infoBox.innerHTML = '';
+    
+    if (!this.isLineDrawing) {
+        this.sequence = [];
+        this.pixels = this.GetPixels(); 
+        this.isLineDrawing = true;
+        this.Clear(this.ctx);
+        this.DrawNails();
+    }
+    for (let c of this.controls) c.setAttribute('disabled', '');
+    this.generateBtn.value = 'Прервать';
+};
+
+StringArtGenerator.prototype.EndGenerate = function() {
+    this.removeCycleFromSequence();
+    this.saveBox.style.display = '';
+    this.isGenerating = false;
+    this.generateBtn.value = 'Запустить';
+    this.resetBtn.removeAttribute('disabled');
+    this.selectBtn.removeAttribute('disabled');
+    this.linesCountBox.removeAttribute('disabled');
+    this.continueBtn.removeAttribute('disabled');
+};
+
+StringArtGenerator.prototype.Generate = function() {
+    this.StartGenerate();
+    let linesCount = +this.linesCountBox.value;
+    let lineWeight = this.LimitPixel(+this.linesWeightBox.value / 100 * 255);
+    let lineColor = this.linesColorBox.value + lineWeight.toString(16).padStart(2,'0');
+    this.GenerateIteration(0, linesCount, linesCount, lineWeight, lineColor, performance.now());
+};
+
+StringArtGenerator.prototype.GenerateIteration = function(startNail, linesCount, total, weight, color, startTime) {
+    if (this.sequence.length === 0) this.sequence.push(startNail);
+    
+    // ShowInfo больше не вызывается (инфо-блок скрыт)
+    
+    if (linesCount <= 0 || !this.isGenerating) { this.EndGenerate(); return; }
+    
+    const cur = this.sequence[this.sequence.length - 1];
+    const next = this.GetNextNail(cur);
+    
+    if (next.nail === -1) {
+        let fb = -1;
+        for(let i=0; i<this.nails.length; i++) if(i!==cur) { fb=i; break; }
+        if(fb===-1) { this.EndGenerate(); return; }
+        
+        this.DrawLine(this.nails[cur], this.nails[fb], color);
+        let line = this.lineCache?.[cur]?.[fb] || this.LineRasterization(this.nails[cur].x, this.nails[cur].y, this.nails[fb].x, this.nails[fb].y);
+        this.RemoveLine(line, weight);
+        this.sequence.push(fb);
+    } else {
+        this.DrawLine(this.nails[cur], this.nails[next.nail], color);
+        this.RemoveLine(next.line, weight);
+        this.sequence.push(next.nail);
+    }
+    
+    if (this.sequence.length >= 4 && this.detectCycle()) {
+        this.EndGenerate();
+        return;
+    }
+    
+    requestAnimationFrame(() => this.GenerateIteration(startNail, linesCount-1, total, weight, color, startTime));
+};
+
+StringArtGenerator.prototype.GetNextNail = function(cur) {
+    let best = -1, bestLine = null, minL = Infinity;
+    const prev = this.sequence.length > 0 ? this.sequence[this.sequence.length-1] : -1;
+    
+    for(let i=0; i<this.nails.length; i++) {
+        if(i===cur || i===prev) continue;
+        let line = this.lineCache?.[cur]?.[i] || this.LineRasterization(this.nails[cur].x, this.nails[cur].y, this.nails[i].x, this.nails[i].y);
+        let l = 0; for(let idx of line) l += this.pixels[idx]; l /= line.size;
+        if(l < minL) { minL = l; best = i; bestLine = line; }
+    }
+    return {nail: best, line: bestLine};
+};
+
+StringArtGenerator.prototype.RemoveLine = function(line, w) {
+    for(let idx of line) this.pixels[idx] = Math.min(255, this.pixels[idx] + w * this.dpr);
+};
+
+/**
+ * === СОХРАНЕНИЕ И ПЕРЕДАЧА ===
+ */
+StringArtGenerator.prototype.ToStringArt = function() {
+    if(!this.sequence || !this.nails) return "";
+    const n = this.nails.length, q = Math.ceil(n/4);
+    return this.sequence.map(idx => {
+        if(idx<0 || idx>=n) return "ERR";
+        if(idx < q) return "A"+(idx+1);
+        if(idx < 2*q) return "B"+(idx-q+1);
+        if(idx < 3*q) return "D"+(idx-2*q+1);
+        return "C"+(idx-3*q+1);
+    }).join(",");
+};
+
+StringArtGenerator.prototype.Save = function() {
+    const content = this.ToStringArt();
+    if(!content) return alert("Нет данных");
+    const blob = new Blob([content], {type:"text/plain"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "sequence.txt";
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+};
+
+StringArtGenerator.prototype.Continue = function() {
+    const content = this.ToStringArt();
+    if(!content) return alert("Нет данных");
+    
+    const now = new Date();
+    const ts = [now.getDate(), now.getMonth()+1, now.getFullYear().toString().slice(-2), 
+                now.getHours(), now.getMinutes(), now.getSeconds()].map(v=>String(v).padStart(2,'0'));
+    const fname = `art_${ts[0]}.${ts[1]}.${ts[2]}_${ts[3]}.${ts[4]}.${ts[5]}.txt`;
+    
+    const blob = new Blob([content], {type:"text/plain"});
+    const url = URL.createObjectURL(blob);
+    window.open(`reader.html?file=${encodeURIComponent(url)}&filename=${encodeURIComponent(fname)}`, '_blank');
+    setTimeout(()=>URL.revokeObjectURL(url), 2000);
+};
+
+/**
+ * === ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ===
+ */
+StringArtGenerator.prototype.detectCycle = function() {
+    const s = this.sequence, l = s.length;
+    if(l<4) return false;
+    const [a,b,c,d] = s.slice(-4);
+    return a===c && b===d && String(a).startsWith('C') && String(b).startsWith('C');
+};
+
+StringArtGenerator.prototype.removeCycleFromSequence = function() {
+    const s = this.sequence, l = s.length;
+    if(l<4) return;
+    const [a,b,c,d] = s.slice(-4);
+    if(a===c && b===d && String(a).startsWith('C') && String(b).startsWith('C')) {
+        this.sequence = s.slice(0, -2);
+    }
+};
+
+StringArtGenerator.prototype.LineRasterization = function(x1,y1,x2,y2) {
+    let line = new Set(), dx=Math.abs(x2-x1), dy=Math.abs(y2-y1);
+    let sx=x1<x2?1:-1, sy=y1<y2?1:-1, err=dx-dy;
+    while(true) {
+        line.add(y1*this.width+x1);
+        if(x1===x2 && y1===y2) break;
+        let e2=2*err;
+        if(e2>-dy){err-=dy;x1+=sx;}
+        if(e2<dx){err+=dx;y1+=sy;}
+    }
+    return line;
+};
+
+StringArtGenerator.prototype.InitNails = function() {
+    let count = +this.nailsCountBox.value;
+    this.nails = [];
+    let angle = 2*Math.PI/count;
+    for(let i=0; i<count; i++) {
+        let t = i*angle;
+        let x = this.x0 + this.radius*Math.cos(t);
+        let y = this.y0 + this.radius*Math.sin(t);
+        this.nails.push({x:Math.round(x), y:Math.round(y)});
+    }
+    
+    this.lineCache = {};
+    if(count <= 500) {
+        for(let i=0; i<count; i++) {
+            this.lineCache[i] = {};
+            for(let j=0; j<count; j++) {
+                if(i!==j) this.lineCache[i][j] = this.LineRasterization(this.nails[i].x, this.nails[i].y, this.nails[j].x, this.nails[j].y);
+            }
+        }
+    }
+};
+
+StringArtGenerator.prototype.InitBbox = function() {
+    this.imgBbox = {xmin:0, ymin:0, xmax:this.width, ymax:this.height};
+};
+
+// --- Перемещение / Масштаб (БЕЗ ЖЕСТКИХ ОГРАНИЧЕНИЙ) ---
+StringArtGenerator.prototype.SetScale = function(s,x,y){
+    let dx=(x-this.imgX)/this.imgScale, dy=(y-this.imgY)/this.imgScale;
+    this.imgScale=s; 
+    this.imgX=x-dx*s; 
+    this.imgY=y-dy*s;
+};
+
+StringArtGenerator.prototype.MouseDown = function(e){
+    this.isPressed=true;
+    this.prevX=e.offsetX;
+    this.prevY=e.offsetY;
+    e.preventDefault();
+};
+
+StringArtGenerator.prototype.MouseMove = function(e){
+    e.preventDefault();
+    if(!this.isPressed||this.isGenerating||this.isLineDrawing) return;
+    this.imgX+=e.offsetX-this.prevX; 
+    this.imgY+=e.offsetY-this.prevY;
+    this.prevX=e.offsetX; 
+    this.prevY=e.offsetY;
+    this.DrawLoadedImage();
+};
+
+StringArtGenerator.prototype.MouseUp = function(e){this.isPressed=false;};
+
+StringArtGenerator.prototype.MouseWheel = function(e){
+    e.preventDefault();
+    if(this.isGenerating||this.isLineDrawing) return;
+    let idx = SCALES.indexOf(this.imgScale);
+    if (idx === -1) {
+        idx = SCALES.findIndex(s => s >= this.imgScale);
+        if (idx === -1) idx = SCALES.length - 1;
+    }
+    let newIdx = idx - Math.sign(e.deltaY);
+    newIdx = Math.max(0, Math.min(SCALES.length-1, newIdx));
+    this.SetScale(SCALES[newIdx], e.offsetX, e.offsetY);
+    this.DrawLoadedImage();
+};
+
+StringArtGenerator.prototype.Drop = function(e){
+    e.preventDefault(); 
+    this.dragDropBox.style.display='none';
+    if(e.dataTransfer.files.length!=1) return;
+    let img=new Image(); 
+    img.onload=()=>this.LoadImage(img); 
+    img.src=URL.createObjectURL(e.dataTransfer.files[0]);
+};
+
+// ✅ ИСПРАВЛЕННЫЕ ТАЧИ (с корректными координатами относительно canvas)
+StringArtGenerator.prototype.TouchStart = function(e){
+    e.preventDefault(); 
+    this.touches=[];
+    let rect = this.canvas.getBoundingClientRect();
+    if(e.targetTouches.length==1){
+        this.prevX = e.targetTouches[0].clientX - rect.left;
+        this.prevY = e.targetTouches[0].clientY - rect.top;
+        this.isPressed=true;
+    }
+    else if(e.targetTouches.length==2){
+        this.touches=[
+            {x:e.targetTouches[0].clientX, y:e.targetTouches[0].clientY},
+            {x:e.targetTouches[1].clientX, y:e.targetTouches[1].clientY}
+        ];
+    }
+};
+
+StringArtGenerator.prototype.TouchMove = function(e){
+    e.preventDefault();
+    if(this.isGenerating||this.isLineDrawing) return;
+    let rect = this.canvas.getBoundingClientRect();
+
+    if(e.targetTouches.length==1 && this.isPressed){
+        let x = e.targetTouches[0].clientX - rect.left;
+        let y = e.targetTouches[0].clientY - rect.top;
+        this.imgX += x - this.prevX; 
+        this.imgY += y - this.prevY;
+        this.prevX = x; 
+        this.prevY = y;
+        this.DrawLoadedImage();
+    } 
+    else if(e.targetTouches.length==2){
+        let p1={x:e.targetTouches[0].clientX, y:e.targetTouches[0].clientY};
+        let p2={x:e.targetTouches[1].clientX, y:e.targetTouches[1].clientY};
+        
+        let d1=Math.hypot(this.touches[0].x-this.touches[1].x, this.touches[0].y-this.touches[1].y);
+        let d2=Math.hypot(p1.x-p2.x, p1.y-p2.y);
+        
+        if(Math.abs(d2-d1)>TOUCH_DELTA) {
+            let cx = (p1.x + p2.x)/2 - rect.left;
+            let cy = (p1.y + p2.y)/2 - rect.top;
+            let newScale = this.imgScale * (d2/d1);
+            newScale = Math.max(SCALES[0], Math.min(SCALES[SCALES.length-1], newScale));
+            this.SetScale(newScale, cx, cy);
+        }
+        
+        let cx1 = (this.touches[0].x + this.touches[1].x)/2;
+        let cy1 = (this.touches[0].y + this.touches[1].y)/2;
+        let cx2 = (p1.x + p2.x)/2;
+        let cy2 = (p1.y + p2.y)/2;
+        this.imgX += (cx2 - cx1);
+        this.imgY += (cy2 - cy1);
+        
+        this.touches=[p1,p2]; 
+        this.DrawLoadedImage();
+    }
+};
+
+StringArtGenerator.prototype.TouchEnd = function(e){this.isPressed=false;};
+
+// === ЗАПУСК ===
+let canvas = document.getElementById('canvas');
+let generator = new StringArtGenerator(canvas);
+</script>
+</body>
+</html>

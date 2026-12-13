@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="icon" href="content/ico96.png" type="image/png">
+<title>Плетение картины</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+background: #f9fafb;
+color: #0f172a;
+padding: 0;
+height: 100dvh; /* ← КРИТИЧНО: dvh вместо vh */
+overflow: hidden;
+display: flex;
+flex-direction: column;
+}
+.container {
+width: 100%;
+max-width: 480px;
+margin: 0 auto;
+flex: 1;
+display: flex;
+flex-direction: column;
+overflow: hidden;
+}
+.header {
+display: flex;
+justify-content: space-between;
+align-items: center;
+padding: 10px 12px 8px; /* ← было 6px 12px 4px */
+height: 60px;           /* ← было 48px */
+}
+.icon, .load-btn {
+width: 52px;
+height: 52px;
+border-radius: 50%;
+display: flex;
+align-items: center;
+justify-content: center;
+font-size: 22px;
+font-weight: bold;
+box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+border: none;
+cursor: pointer;
+}
+.icon { background: #8b5cf6; color: white; }
+.load-btn { background: #3b82f6; color: white; }
+.load-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.list-display {
+flex: 1;
+display: flex;
+flex-direction: column;
+justify-content: flex-start;
+align-items: center;
+padding: 6px 0 0;
+overflow: hidden;
+margin: 0;
+}
+.item {
+font-size: 22px;
+font-weight: 600;
+text-align: center;
+padding: 4px 0;
+opacity: 0.4;
+color: #64748b;
+transition: all 0.2s ease;
+transform: scale(0.88);
+}
+.item.current {
+opacity: 1;
+color: #0f172a;
+font-size: 36px;   /* ← увеличено с 30px до 36px */
+line-height: 1.3;
+margin: 2px 0; /* отступ сверху/снизу */
+font-weight: 800;
+transform: scale(1);
+text-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+.item.prev-4 { opacity: 0.10; transform: scale(0.76); }
+.item.prev-3 { opacity: 0.24; transform: scale(0.78); }
+.item.prev-2 { opacity: 0.24; transform: scale(0.78); }
+.item.prev-1 { opacity: 0.32; transform: scale(0.80); }
+.item.next-1 { opacity: 0.32; transform: scale(0.80); }
+.item.next-2 { opacity: 0.24; transform: scale(0.78); }
+.item.next-3 { opacity: 0.18; transform: scale(0.78); }
+.item.next-4 { opacity: 0.10; transform: scale(0.76); }
+.controls {
+display: flex;
+justify-content: center;
+gap: 14px;
+padding: 12px 0 10px;
+}
+.ctrl-btn {
+width: 80px;
+height: 80px;
+border-radius: 50%;
+border: none;
+display: flex;
+align-items: center;
+justify-content: center;
+cursor: pointer;
+transition: all 0.2s;
+box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+padding: 0;
+background: transparent;
+}
+.ctrl-btn:active { transform: scale(0.94); }
+.ctrl-btn:disabled {
+opacity: 0.3;
+cursor: not-allowed;
+box-shadow: none;
+}
+.prev-btn { background: url('content/sback.png') center/contain no-repeat; }
+.play-btn { background: url('content/splay.png') center/contain no-repeat; }
+.play-btn.paused { background: url('content/spause.png') center/contain no-repeat; }
+.next-btn { background: url('content/snext.png') center/contain no-repeat; }
+.sliders {
+padding: 0 12px 6px;
+margin-top: auto;
+}
+.slider-group {
+margin-bottom: 8px;
+}
+.slider-label {
+display: flex;
+justify-content: space-between;
+font-size: 11px;
+font-weight: 600;
+color: #475569;
+margin-bottom: 2px;
+}
+.slider-value {
+font-weight: bold;
+color: #1d4ed8;
+}
+input[type="range"] {
+width: 100%;
+height: 4px;
+-webkit-appearance: none;
+background: #dbeafe;
+border-radius: 2px;
+outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+-webkit-appearance: none;
+width: 16px;
+height: 16px;
+border-radius: 50%;
+background: #1d4ed8;
+cursor: pointer;
+}
+
+/* Стили для прогресса и поля ввода */
+.progress-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 8px 12px; /* Отступы сверху/снизу и по бокам */
+    gap: 8px; /* Расстояние между элементами */
+    margin-top: auto; /* Прижимает контейнер к низу */
+}
+
+.progress-input {
+    width: 60px; /* Ширина поля ввода */
+    height: 32px; /* Высота поля ввода */
+    padding: 0 8px; /* Внутренние отступы */
+    font-size: 12px; /* Уменьшенный размер шрифта */
+    font-weight: bold;
+    text-align: center;
+    border: 2px solid #1d4ed8; /* Цвет границы */
+    border-radius: 6px; /* Закругление углов */
+    outline: none;
+    background-color: #fff; /* Цвет фона */
+    color: #0f172a; /* Цвет текста */
+    box-sizing: border-box; /* Включаем padding в расчёт ширины */
+}
+
+.progress-input:focus {
+    border-color: #2563eb; /* Цвет границы при фокусе */
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2); /* Тень при фокусе */
+}
+
+.progress-separator {
+    font-size: 14px;
+    font-weight: bold;
+    color: #475569; /* Цвет текста */
+    user-select: none; /* Запрещаем выделять текст */
+}
+
+.progress-total {
+    font-size: 14px;
+    font-weight: bold;
+    color: #475569; /* Цвет текста */
+    user-select: none; /* Запрещаем выделять текст */
+}
+
+/* Стили для названия файла */
+.file-name {
+    flex: 1; /* Занимает оставшееся пространство между лого и кнопкой */
+    text-align: center; /* Центрирует текст внутри */
+    font-size: 14px; /* Размер шрифта */
+    font-weight: 500; /* Немного толще, чем обычный */
+    color: #c0c0c0; /* Бледно-серый цвет */
+    margin: 0 12px; /* Отступы слева и справа от кнопок */
+    white-space: nowrap; /* Предотвращает перенос на новую строку */
+    overflow: hidden; /* Скрывает переполнение */
+    text-overflow: ellipsis; /* Добавляет троеточие (...) при переполнении */
+    max-width: calc(100% - 124px); /* Максимальная ширина, чтобы не перекрывать кнопки (52+52+20 отступов) */
+}
+
+/* Для очень узких/низких экранов */
+@media (max-height: 600px) {
+.header { height: 44px; padding: 4px 10px 2px; }
+.list-display { padding-top: 4px; }
+.ctrl-btn { width: 72px; height: 72px; }
+.controls { padding: 10px 0 8px; }
+.sliders { padding-bottom: 4px; }
+.status { padding: 3px 6px; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="header">
+<a href="index.html" class="icon" style="display:flex;align-items:center;justify-content:center;padding:0;background:white;box-shadow:0 2px 6px rgba(0,0,0,0.1);border-radius:50%;text-decoration: none;">
+<img src="content/ico96.png" alt="" style="width:32px;height:32px;object-fit:contain">
+</a>
+<!-- Новый элемент для названия файла -->
+<div id="file-name-display" class="file-name">-</div>
+<button class="load-btn" id="load-btn" title="Загрузить" style="background: url('content/folder.png') no-repeat center/24px 24px #ffffff; border: none;">
+<input type="file" id="file" accept=".txt" style="display:none">
+</button>
+</div>
+<div class="list-display" id="list-display">
+<div class="status" id="status">Загрузите TXT</div>
+</div>
+<div class="controls">
+<button class="ctrl-btn prev-btn" id="prev" title="Предыдущее" disabled></button>
+<button class="ctrl-btn play-btn" id="play-pause" title="Воспроизведение" disabled></button>
+<button class="ctrl-btn next-btn" id="next" title="Следующее" disabled></button>
+</div>
+<div class="sliders">
+<div class="slider-group">
+<div class="slider-label">
+<span>Скорость</span>
+<span class="slider-value" id="speed-val">0.8</span>
+</div>
+<input type="range" id="speed" min="0.5" max="1.0" step="0.1" value="0.8">
+</div>
+<div class="slider-group">
+<div class="slider-label">
+<span>Пауза (сек)</span>
+<span class="slider-value" id="pause-val">3.0</span>
+</div>
+<input type="range" id="pause" min="1" max="15" step="1" value="3">
+</div>
+</div>
+<!-- Перемещённый контейнер прогресса -->
+<div class="progress-container">
+    <input type="number" id="progress-input" class="progress-input" min="1" value="1" step="1">
+    <span class="progress-separator">/</span>
+    <span id="progress-total" class="progress-total">0</span>
+</div>
+</div>
+<script>
+class SimpleReader {
+constructor() {
+this.items = [];
+this.index = -1;
+this.speed = 0.8;
+this.pauseBetween = 3;
+this.ruVoice = null;
+this.isPlaying = false;
+this.autoTimeout = null;
+this.fileName = '-'; // Добавлено свойство для хранения имени файла
+this.initElements();
+this.bindEvents();
+this.loadFromStorage();
+this.initSpeech();
+}
+initElements() {
+this.fileInput = document.getElementById('file');
+this.loadBtn = document.getElementById('load-btn');
+this.listDisplay = document.getElementById('list-display');
+this.playPauseBtn = document.getElementById('play-pause');
+this.prevBtn = document.getElementById('prev');
+this.nextBtn = document.getElementById('next');
+this.speedSlider = document.getElementById('speed');
+this.speedVal = document.getElementById('speed-val');
+this.pauseSlider = document.getElementById('pause');
+this.pauseVal = document.getElementById('pause-val');
+this.statusEl = document.getElementById('status');
+// Новые элементы
+this.progressInput = document.getElementById('progress-input');
+this.progressTotal = document.getElementById('progress-total');
+// Элемент для имени файла
+this.fileNameDisplay = document.getElementById('file-name-display');
+}
+bindEvents() {
+this.loadBtn.addEventListener('click', () => this.fileInput.click());
+this.fileInput.addEventListener('change', e => this.handleFile(e));
+this.playPauseBtn.addEventListener('click', () => this.togglePlay());
+this.prevBtn.addEventListener('click', () => this.prev());
+this.nextBtn.addEventListener('click', () => this.next());
+this.speedSlider.addEventListener('input', () => this.updateSpeed());
+this.pauseSlider.addEventListener('input', () => this.updatePause());
+// События для нового поля ввода прогресса
+this.progressInput.addEventListener('change', (e) => this.handleProgressInput(e));
+this.progressInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+        this.handleProgressInput(e);
+    }
+});
+}
+initSpeech() {
+speechSynthesis.getVoices();
+speechSynthesis.onvoiceschanged = () => {
+this.ruVoice = this.getRussianVoice();
+};
+this.ruVoice = this.getRussianVoice();
+}
+getRussianVoice() {
+const voices = speechSynthesis.getVoices();
+return voices.find(v =>
+v.lang.startsWith('ru') ||
+v.name.toLowerCase().includes('irina') ||
+v.name.toLowerCase().includes('milena')
+) || voices[0];
+}
+async handleFile(e) {
+const file = e.target.files[0];
+if (!file) return;
+try {
+const text = await file.text();
+// Исправленное регулярное выражение: экранирован символ новой строки
+this.items = text.split(/[,\n\r;]+/)
+.map(w => w.trim())
+.filter(Boolean);
+if (!this.items.length) {
+this.showError('Файл пуст');
+return;
+}
+this.index = 0; // Сброс на первую строку
+this.fileName = file.name; // Сохраняем имя файла
+this.render();
+this.enableControls();
+this.saveToStorage();
+this.statusEl.textContent = `✅ ${this.items.length}`;
+this.updateProgress(); // Обновляем оба элемента прогресса
+this.updateFileNameDisplay(); // Обновляем отображение имени файла
+} catch (err) {
+this.showError('Ошибка: ' + err.message);
+}
+}
+updateSpeed() {
+this.speed = parseFloat(this.speedSlider.value);
+this.speedVal.textContent = this.speed.toFixed(1);
+this.saveToStorage();
+}
+updatePause() {
+this.pauseBetween = parseInt(this.pauseSlider.value);
+this.pauseVal.textContent = this.pauseBetween;
+this.saveToStorage();
+}
+render() {
+this.listDisplay.innerHTML = '';
+if (!this.items.length) return;
+const offsets = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
+for (let offset of offsets) {
+const i = this.index + offset;
+if (i >= 0 && i < this.items.length) {
+const el = document.createElement('div');
+el.className = 'item';
+if (offset === 0) el.classList.add('current');
+else if (offset < 0) el.classList.add(`prev-${-offset}`);
+else el.classList.add(`next-${offset}`);
+el.textContent = this.items[i];
+this.listDisplay.appendChild(el);
+}
+}
+this.updateProgress(); // Обновляем оба элемента прогресса
+}
+// Обновление элемента прогресса
+updateProgress() {
+    const current = this.items.length > 0 ? this.index + 1 : 0;
+    const total = this.items.length;
+    // Обновляем новый элемент прогресса
+    this.progressInput.value = current;
+    this.progressTotal.textContent = total;
+    // Блокируем поле ввода, если нет данных
+    this.progressInput.disabled = total === 0;
+}
+// Обновление отображения имени файла
+updateFileNameDisplay() {
+    // Обрезаем имя файла, если оно слишком длинное (например, больше 20 символов)
+    let displayName = this.fileName;
+    if (displayName.length > 20) {
+        displayName = displayName.substring(0, 17) + '...';
+    }
+    this.fileNameDisplay.textContent = displayName;
+}
+enableControls() {
+this.playPauseBtn.disabled = false;
+this.prevBtn.disabled = this.index <= 0;
+this.nextBtn.disabled = this.index >= this.items.length - 1;
+this.updatePlayButton();
+}
+updatePlayButton() {
+// ✅ УБРАНО изменение textContent — теперь только background
+this.playPauseBtn.classList.toggle('paused', this.isPlaying);
+}
+togglePlay() {
+if (this.isPlaying) {
+this.stop();
+} else {
+this.playCurrent();
+}
+}
+playCurrent() {
+if (!this.items.length || this.index < 0) return;
+speechSynthesis.cancel();
+const utterance = new SpeechSynthesisUtterance(this.items[this.index]);
+utterance.rate = this.speed;
+utterance.lang = 'ru-RU';
+if (this.ruVoice) utterance.voice = this.ruVoice;
+utterance.onend = () => {
+if (this.isPlaying) {
+this.autoTimeout = setTimeout(() => {
+if (this.index < this.items.length - 1) {
+this.index++;
+this.render();
+this.enableControls();
+this.saveToStorage();
+this.playCurrent();
+} else {
+this.stop();
+}
+}, this.pauseBetween * 1000);
+}
+};
+speechSynthesis.speak(utterance);
+this.isPlaying = true;
+this.updatePlayButton();
+}
+stop() {
+speechSynthesis.cancel();
+if (this.autoTimeout) {
+clearTimeout(this.autoTimeout);
+this.autoTimeout = null;
+}
+this.isPlaying = false;
+this.updatePlayButton();
+}
+prev() {
+if (this.index > 0) {
+this.stop();
+this.index--;
+this.render();
+this.enableControls();
+this.saveToStorage();
+}
+}
+next() {
+if (this.index < this.items.length - 1) {
+this.stop();
+this.index++;
+this.render();
+this.enableControls();
+this.saveToStorage();
+}
+}
+// Обработка ввода в поле прогресса
+handleProgressInput(e) {
+    if (!this.items.length) return; // Ничего не делаем, если список пуст
+
+    let value = parseInt(e.target.value, 10);
+
+    // Проверяем, является ли введённое значение числом и входит ли оно в допустимый диапазон
+    if (isNaN(value) || value < 1 || value > this.items.length) {
+        // Если значение некорректно, восстанавливаем предыдущее корректное значение
+        this.progressInput.value = this.index + 1;
+        return;
+    }
+
+    // Останавливаем воспроизведение при переходе
+    if (this.isPlaying) {
+        this.stop();
+    }
+
+    // Индекс в массиве на 1 меньше значения ввода
+    this.index = value - 1;
+    this.render();
+    this.enableControls();
+    this.saveToStorage();
+}
+saveToStorage() {
+try {
+localStorage.setItem('simpleReader', JSON.stringify({
+items: this.items,
+index: this.index,
+speed: this.speed,
+pauseBetween: this.pauseBetween,
+fileName: this.fileName // Сохраняем имя файла
+}));
+} catch (e) { }
+}
+loadFromStorage() {
+try {
+const data = JSON.parse(localStorage.getItem('simpleReader') || '{}');
+if (!data.items?.length) return;
+this.items = data.items;
+this.index = Math.max(0, Math.min(data.index, this.items.length - 1));
+this.speed = Math.max(0.5, Math.min(1.0, data.speed || 0.8));
+this.pauseBetween = Math.max(1, Math.min(15, data.pauseBetween || 3));
+this.fileName = data.fileName || '-'; // Загружаем имя файла или устанавливаем '-'
+this.speedSlider.value = this.speed;
+this.pauseSlider.value = this.pauseBetween;
+this.speedVal.textContent = this.speed.toFixed(1);
+this.pauseVal.textContent = this.pauseBetween;
+this.render();
+this.enableControls();
+this.updateFileNameDisplay(); // Обновляем отображение имени файла
+} catch (e) { }
+}
+showError(msg) {
+this.statusEl.style.color = '#ef4444';
+this.statusEl.textContent = `❗ ${msg}`;
+setTimeout(() => {
+this.statusEl.style.color = '#475569';
+this.statusEl.textContent = 'Загрузите TXT';
+}, 2000);
+}
+}
+document.addEventListener('DOMContentLoaded', () => {
+window.reader = new SimpleReader();
+});
+</script>
+</body>
+</html>
